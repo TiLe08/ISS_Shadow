@@ -112,12 +112,13 @@ def channel_live(html):
     """Laufender Hauptstream von der Live-Seite eines Kanals (/channel/<id>/live): [(id, titel)].
 
     Läuft ein Stream, liefert YouTube dort die Wiedergabeseite; ihr canonical-Link nennt die Kennung und die
-    Seite trägt "isLiveNow":true. Läuft keiner, kommt die Kanalseite ohne Wiedergabe-Link.
+    Seite trägt "isLiveNow":true oder (videoDetails) "isLive":true. Läuft keiner, kommt die Kanalseite ohne Wiedergabe-Link.
     """
     m = re.search(r'<link rel="canonical" href="https://www\.youtube\.com/watch\?v=([\w-]{11})"', html)
     if not m:
         raise ValueError("live page: no running stream")
-    if not re.search(r'"isLiveNow"\s*:\s*true', html):
+    # isLiveNow steht nicht immer in der Seite (09.12.2026: fehlte); videoDetails trägt dann "isLive":true.
+    if not re.search(r'"isLive(?:Now)?"\s*:\s*true', html):
         raise ValueError("live page: video is not live")
     t = re.search(r'<meta name="title" content="([^"]*)"', html) or re.search(r'<title>([^<]*?)(?: - YouTube)?</title>', html)
     title = (t.group(1) if t else "").replace("&amp;", "&").replace("&#39;", "'").replace("&quot;", '"')

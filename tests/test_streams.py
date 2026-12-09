@@ -94,6 +94,8 @@ class StreamsTest(unittest.TestCase):
         self.assertEqual(streams.channel_live(html), [("zzzzzzzzzzz", "Live Video from the ISS & more")])
         with self.assertRaises(ValueError):   # beendeter Stream: Wiedergabeseite, aber nicht live
             streams.channel_live(html.replace('"isLiveNow":true', '"isLiveNow":false'))
+        # 09.12.2026: Seite ohne isLiveNow, nur videoDetails.isLive
+        self.assertEqual(streams.channel_live(html.replace('"isLiveNow":true', '"isLive":true'))[0][0], "zzzzzzzzzzz")
         with self.assertRaises(ValueError):   # kein Stream: Kanalseite
             streams.channel_live('<link rel="canonical" href="https://www.youtube.com/channel/UCLA_DiR1FfKNvjuUpBHmylQ">')
 

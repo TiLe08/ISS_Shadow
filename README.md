@@ -1,4 +1,4 @@
-# ISS Digital Shadow (v1.29.4)
+# ISS Digital Shadow (v1.29.5)
 
 Digitaler Schatten der Internationalen Raumstation auf Basis der öffentlichen NASA-Telemetrie
 **ISSLive** (337 öffentliche Kanäle), ergänzt um die unabhängige NASA/JSC-Bahnvorhersage. Ein
