@@ -121,6 +121,31 @@ class StreamsTest(unittest.TestCase):
         self.assertEqual(snap["checked"], ["nasa"])
         self.assertIn("sen", snap["errors"]); self.assertNotIn("nasa", snap["errors"])
 
+    def test_cache_survives_restart(self):
+        """Gefundene Kennungen werden gespeichert und nach einem Neustart ohne Netz weiter geliefert (v1.29.6)."""
+        import tempfile
+        d = tempfile.mkdtemp()
+
+        def get(url):
+            if "@NASA" in url:
+                return page([video("nnnnnnnnnnn", "Live Video from the International Space Station", live=True)])
+            raise OSError("offline")
+        sv = streams.StreamService(get=get, cache_dir=d); sv.refresh()
+        self.assertTrue(os.path.exists(os.path.join(d, "streams.json")))
+
+        def offline(url):
+            raise OSError("offline")
+        sv2 = streams.StreamService(get=offline, cache_dir=d)
+        self.assertEqual([s["id"] for s in sv2.snapshot()["streams"]], ["nnnnnnnnnnn"])
+        sv2.refresh()   # alles offline: der Cache bleibt stehen
+        self.assertEqual([s["id"] for s in sv2.snapshot()["streams"]], ["nnnnnnnnnnn"])
+        self.assertGreater(sv2.snapshot()["saved"], 0)
+
+    def test_request_refresh_rate_limited(self):
+        sv = streams.StreamService(get=lambda u: (_ for _ in ()).throw(OSError("x")))
+        sv.request_refresh(); self.assertTrue(sv.wake.is_set()); sv.wake.clear()
+        sv.refresh(); sv.request_refresh(); self.assertFalse(sv.wake.is_set())
+
 
 if __name__ == "__main__":
     unittest.main()

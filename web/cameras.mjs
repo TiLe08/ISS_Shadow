@@ -357,7 +357,7 @@ export function setupCameras({ THREE, S, MODEL, t = s => s, onOpen, sunNote }) {
       + (o.estimate ? ' · ' + t('Field of view not published: estimate.') : '') + (c.note ? ' · ' + t(c.note) : '');
   }
   /* --- Livestream --- */
-  let choices = streamChoices(), tried = new Set(), found = [], checked = [];
+  let choices = streamChoices(), tried = new Set(), found = [], checked = [], lastAsk = 0, fallback = false;
   // Stream der Kamera id: eigene Wahl für diese Zuordnung, sonst der passende laufende/bekannte Stream.
   const streamOf = id => { const f = camOf(id)?.feed; return (f && st.feedPick[f]) || feedUrl(f, found, checked) || choices[0]?.url || ''; };
   function fillStreams() {
@@ -389,6 +389,11 @@ export function setupCameras({ THREE, S, MODEL, t = s => s, onOpen, sunNote }) {
     const next = mine.length ? { url: mine[0] } : choices.find(s => !tried.has(s.url));
     warn(t('This video cannot be played here (private, removed or embedding disabled).') + ' ' + (next ? t('Trying the next stream.') : t('Paste a current link or open YouTube.')));
     if (next) setStream(next.url, true);
+    // Neue Kennung? Den Launcher sofort neu suchen lassen und das Ergebnis kurz darauf übernehmen (v1.29.6).
+    if (/^https?:/.test(location.protocol) && Date.now() - lastAsk > 60e3) {
+      lastAsk = Date.now(); fallback = true;
+      fetch('/__streams?refresh=1', { cache: 'no-store' }).catch(() => {}).finally(() => setTimeout(refreshStreams, 20e3));
+    }
   });
   async function refreshStreams() {
     if (!/^https?:/.test(location.protocol)) return;
@@ -398,6 +403,9 @@ export function setupCameras({ THREE, S, MODEL, t = s => s, onOpen, sunNote }) {
       const running = (j.streams || []).map(s => 'https://www.youtube.com/watch?v=' + s.id);
       // Gewählter bekannter Stream, der nicht mehr läuft: Wahl verwerfen (eigene Links bleiben).
       for (const [f, u] of Object.entries(st.feedPick)) if (running.length && !running.includes(u) && KNOWN_STREAMS.some(k => u.endsWith('=' + k.id))) delete st.feedPick[f];
+      // Nach einem Spielerfehler läuft ersatzweise die Kanal-Einbettung o. Ä.: sobald der Stream der Kamera
+      // wieder bekannt ist, zu ihm zurück.
+      if (fallback && cur && !win.hidden) { const u = streamOf(cur); if (u && u !== st.stream && !tried.has(u)) { fallback = false; setStream(u, true); } }
       if (!st.stream || running.length && /[?&]v=/.test(st.stream) && !running.includes(st.stream)) { const u = cur ? streamOf(cur) : choices[0].url; if (!win.hidden) setStream(u, true); else st.stream = u; }
     } catch (e) {}
   }
