@@ -67,7 +67,7 @@ assert.deepEqual(live.map(s => s.url), [W('abcdefghijk'), W(KNOWN_STREAMS[2].id)
 assert.equal(live[1].label, 'Sen · Earth in 4K');
 // Jede Kamera hat ihren Stream: Kameraports und MSS -> NASA „Live Video“, Harmony-HD -> NASA-HD, Sen -> Sen.
 assert.ok(CAMERAS.every(c => FEEDS[c.feed]), 'feed je Kamera');
-assert.equal(feedUrl(cam('cp8').feed), W('M3HKLzjvKPc')); assert.equal(feedUrl(cam('hd2').feed), W('ROboUHfPUrU')); assert.equal(feedUrl(cam('senNadir').feed), W('fO9e9jnhYK8'));
+assert.equal(feedUrl(cam('cp8').feed), W('zY-ep8L9KGQ')); assert.equal(feedUrl(cam('hd2').feed), W('1NnJYU17ulc')); assert.equal(feedUrl(cam('senNadir').feed), W('fO9e9jnhYK8'));
 const run = [{ channel: 'NASA', channelName: 'nasa', id: 'aaaaaaaaaaa', title: 'Live High-Definition Views from the International Space Station' },
   { channel: 'NASA', channelName: 'nasa', id: 'bbbbbbbbbbb', title: 'Live Video from the International Space Station (Official NASA Stream)' },
   { channel: 'Sen', channelName: 'sen', id: 'ccccccccccc', title: 'Earth in 4K' }];
@@ -78,10 +78,10 @@ assert.match(embedUrl(W('abcdefghijk')), /controls=0&rel=0/);
 const onlyHd = [{ channel: 'NASA', channelName: 'nasa', id: 'aaaaaaaaaaa', title: 'Live High-Definition Views from the International Space Station' }];
 assert.equal(feedUrl('nasaLive', onlyHd, ['nasa']), W('aaaaaaaaaaa'));
 assert.equal(feedUrl('nasaLive', [], ['nasa']), C(CHANNELS[0].channel));
-assert.equal(feedUrl('nasaLive', onlyHd), W('M3HKLzjvKPc'), 'ohne Bestätigung bleibt der zuletzt geprüfte');
+assert.equal(feedUrl('nasaLive', onlyHd), W('zY-ep8L9KGQ'), 'ohne Bestätigung bleibt der zuletzt geprüfte');
 assert.equal(feedUrl('sen', onlyHd, ['nasa']), W('fO9e9jnhYK8'));
 const chk = streamChoices(onlyHd, ['nasa']).map(s => s.url);
-assert.ok(!chk.includes(W('M3HKLzjvKPc')) && !chk.includes(W('ROboUHfPUrU')) && chk.includes(W('fO9e9jnhYK8')), 'beendete NASA-Kennungen fehlen');
+assert.ok(!chk.includes(W('zY-ep8L9KGQ')) && !chk.includes(W('1NnJYU17ulc')) && chk.includes(W('fO9e9jnhYK8')), 'beendete NASA-Kennungen fehlen');
 // Bildformat einpassen: 4:3 in einem 16:9-Rahmen bekommt seitliche Balken.
 assert.deepEqual(fitRect(4 / 3, 1600, 900), [200, 0, 1200, 900]);
 assert.deepEqual(fitRect(16 / 9, 800, 900), [0, 225, 800, 450]);

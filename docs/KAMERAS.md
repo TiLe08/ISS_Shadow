@@ -104,12 +104,12 @@ Kamerafenster entsteht deshalb in dieser Reihenfolge:
 3. **Kanal-Einbettung** von NASA und Sen: zeigt einen laufenden Livestream des Kanals.
 4. **Eigener Link:** Jeder YouTube-Link (watch, youtu.be, live, Kanal) lässt sich einfügen.
 
-Am 11.11.2026 im Browser geprüft (live, Einbetten erlaubt):
+Am 11.11.2026 im Browser geprüft (live, Einbetten erlaubt), Kennungen am 09.12.2026 auf Tims Rechner erneuert:
 
 | Stream | Kennung | Inhalt laut Videobeschreibung | passende Kamera im Zwilling |
 |---|---|---|---|
-| NASA „Live Video from the International Space Station“ | `M3HKLzjvKPc` | Bild der Station in 4:3, wechselnd Außenkameras und Innenansichten | CP3, CP8, CP9, CP13 (je nach Szene) |
-| NASA „Live High-Definition Views from the International Space Station“ | `ROboUHfPUrU` | feste HD-Kamera an Harmony, schräg nach vorn, IDA-2 im Bild | HD-Kamera Harmony |
+| NASA „Live Video from the International Space Station“ | `zY-ep8L9KGQ` (bis Anfang Dez. `M3HKLzjvKPc`) | Bild der Station in 4:3, wechselnd Außenkameras und Innenansichten | CP3, CP8, CP9, CP13 (je nach Szene) |
+| NASA „Live High-Definition Views from the International Space Station“ | `1NnJYU17ulc` (bis Anfang Dez. `ROboUHfPUrU`) | feste HD-Kamera an Harmony, schräg nach vorn, IDA-2 im Bild | HD-Kamera Harmony |
 | Sen „Live 4K video of Earth and space“ | `fO9e9jnhYK8` | SpaceTV-1 am Bartolomeo-Träger von Columbus, drei Kameras | Sen Nadir, Horizont, Andockport |
 
 Quellen außerhalb von YouTube: NASA verweist auf nasa.gov/live für die Stationsbilder („Space Station

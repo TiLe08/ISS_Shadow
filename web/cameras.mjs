@@ -105,19 +105,23 @@ export const CHANNELS = [
   { id: 'nasa', name: 'NASA', channel: 'UCLA_DiR1FfKNvjuUpBHmylQ', page: 'https://www.youtube.com/@NASA/streams' },
   { id: 'sen', name: 'Sen', channel: 'UCkvW_7kp9LJrztmgA4q4bJQ', page: 'https://www.youtube.com/@sen/streams' },
 ];
-/* Am 11.11.2026 im Browser geprüft: live und einbettbar. Was die Streams zeigen (Videobeschreibungen):
-     M3HKLzjvKPc  NASA „Live Video“: Bild der Station im Format 4:3, wechselnd Außenkameras (CP3, CP8, CP9 …)
+/* Am 11.11.2026 im Browser geprüft: live und einbettbar. Am 09.12.2026 hatte NASA beide Stationsstreams neu
+   gestartet (M3HKLzjvKPc -> zY-ep8L9KGQ, ROboUHfPUrU -> 1NnJYU17ulc; die alten sind beendet). Was die Streams
+   zeigen (Videobeschreibungen):
+     zY-ep8L9KGQ  NASA „Live Video“: Bild der Station im Format 4:3, wechselnd Außenkameras (CP3, CP8, CP9 …)
                   und Innenansichten, wenn die Besatzung im Dienst ist. Gegenstück zu den Kameraports.
-     ROboUHfPUrU  NASA „Live High-Definition Views“: feste HD-Kamera an Harmony, schräg nach vorn,
+     1NnJYU17ulc  NASA „Live High-Definition Views“: feste HD-Kamera an Harmony, schräg nach vorn,
                   IDA-2 im Bild (Kamera hd2).
      fO9e9jnhYK8  Sen SpaceTV-1, 4K: die drei Sen-Kameras am Bartolomeo-Träger von Columbus.
    NASA führt die beiden Stationsstreams zusätzlich in der Playlist PL2aBZuCeDwlQMf6xMgQAUAY_nbHAgW5jz
    („Space Station Views“ auf nasa.gov/live); dort steht auch ein beendeter Stream. */
 export const KNOWN_STREAMS = [
-  { channel: 'NASA', id: 'M3HKLzjvKPc', title: 'Live Video from the International Space Station', checked: '2026-11-11', feed: 'nasaLive' },
-  { channel: 'NASA', id: 'ROboUHfPUrU', title: 'Live High-Definition Views from the International Space Station', checked: '2026-11-11', feed: 'nasaHd' },
-  { channel: 'Sen', id: 'fO9e9jnhYK8', title: 'Live 4K video of Earth and space (SpaceTV-1)', checked: '2026-11-11', feed: 'sen' },
+  { channel: 'NASA', id: 'zY-ep8L9KGQ', title: 'Live Video from the International Space Station', checked: '2026-12-09', feed: 'nasaLive' },
+  { channel: 'NASA', id: '1NnJYU17ulc', title: 'Live High-Definition Views from the International Space Station', checked: '2026-12-09', feed: 'nasaHd' },
+  { channel: 'Sen', id: 'fO9e9jnhYK8', title: 'Live 4K video of Earth and space (SpaceTV-1)', checked: '2026-12-09', feed: 'sen' },
 ];
+// Beendete Kennungen: eine im Browser gespeicherte Wahl darauf wird beim Start verworfen (v1.29.5).
+export const RETIRED_STREAMS = ['M3HKLzjvKPc', 'ROboUHfPUrU'];
 /* Welcher Stream zu welcher Kamera gehört (v1.17). Laufende Streams vom Launcher werden am Kanal und am
    Titel erkannt; der NASA-HD-Stream heißt „Live High-Definition Views …“, der wechselnde „Live Video …“. */
 export const FEEDS = {
@@ -202,6 +206,9 @@ export function setupCameras({ THREE, S, MODEL, t = s => s, onOpen, sunNote }) {
   const st = (() => { try { return JSON.parse(localStorage.getItem('iss.cams') || '{}') || {}; } catch (e) { return {}; } })();
   const save = () => { try { localStorage.setItem('iss.cams', JSON.stringify(st)); } catch (e) {} };
   st.view ||= {}; st.stream ||= ''; st.feedPick ||= {};   // feedPick: vom Nutzer gewählter Stream je Zuordnung
+  const retired = u => RETIRED_STREAMS.some(id => String(u || '').includes(id));
+  if (retired(st.stream)) st.stream = '';
+  for (const [f, u] of Object.entries(st.feedPick)) if (retired(u)) delete st.feedPick[f];
   // v1.21: Schwenk und Neigung der Kameras mit DOUG-Kette bedeuten jetzt die echten Gelenkwinkel. Alte Werte
   // (Drehung um den festen Augpunkt) passen nicht mehr dazu und werden einmalig zurückgesetzt.
   if (st.rigV !== 1) { for (const c of CAMERAS) if (c.rig && st.view[c.id]) for (const k of ['pan', 'tilt', 'roll', 'dx', 'dy', 'dz']) delete st.view[c.id][k]; st.rigV = 1; save(); }

@@ -2,6 +2,16 @@
 
 Neueste Version oben. Datumsangaben beziehen sich auf 2026.
 
+# v1.29.5: Neue NASA-Streamkennungen (09.12.)
+
+- NASA hat beide Stationsstreams neu gestartet: „Live Video“ jetzt `zY-ep8L9KGQ` (vorher `M3HKLzjvKPc`),
+  „High-Definition Views“ jetzt `1NnJYU17ulc` (vorher `ROboUHfPUrU`); die alten sind beendet. Auf Tims Rechner
+  geprüft: `streams.py` (v1.29.4) findet die neuen über die Playlist, oEmbed bestätigt sie. `KNOWN_STREAMS`
+  erneuert, damit es auch ohne Launcher passt.
+- Im Browser gespeicherte Wahl auf eine beendete Kennung (`RETIRED_STREAMS`) wird beim Start verworfen.
+- Live-Seite des Kanals: `isLiveNow` fehlte in der Seite; jetzt reicht auch `"isLive":true`.
+- api.sen.com antwortet mit 403; Sen kommt über die YouTube-Seiten.
+
 # v1.29.4: Livestreams robuster ermitteln (09.12.)
 
 - **„Video nicht verfügbar“ bei einem Teil der Kameras:** NASA und Sen beenden ihre Dauerstreams von Zeit zu
