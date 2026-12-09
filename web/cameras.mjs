@@ -126,13 +126,21 @@ export const FEEDS = {
   sen: { channel: 'sen', match: () => true },
 };
 // Adresse des Streams für eine Kamerazuordnung: laufender passender Stream, sonst der zuletzt geprüfte,
-// sonst die Kanal-Einbettung.
-export function feedUrl(feed, found = []) {
+// sonst die Kanal-Einbettung. checked: Kanäle, deren laufende Streams der Launcher gerade bestätigt hat
+// (v1.29.4). Für sie ist eine zuletzt geprüfte Kennung, die nicht mehr läuft, beendet und spielt nur
+// „Video nicht verfügbar“; dann lieber ein anderer laufender Stream des Kanals oder die Kanal-Einbettung.
+export function feedUrl(feed, found = [], checked = []) {
   const f = FEEDS[feed]; if (!f) return '';
-  const hit = found.find(s => (s.channelName || String(s.channel).toLowerCase()) === f.channel && f.match(s.title || ''));
+  const ch = s => s.channelName || String(s.channel).toLowerCase();
+  const hit = found.find(s => ch(s) === f.channel && f.match(s.title || ''));
   if (hit) return 'https://www.youtube.com/watch?v=' + hit.id;
+  const c = CHANNELS.find(c => c.id === f.channel), channelUrl = c ? 'https://www.youtube.com/channel/' + c.channel : '';
+  if (checked.includes(f.channel)) {
+    const other = found.find(s => ch(s) === f.channel && /space station|\biss\b|earth/i.test(s.title || ''));
+    return other ? 'https://www.youtube.com/watch?v=' + other.id : channelUrl;
+  }
   const known = KNOWN_STREAMS.find(s => s.feed === feed); if (known) return 'https://www.youtube.com/watch?v=' + known.id;
-  const c = CHANNELS.find(c => c.id === f.channel); return c ? 'https://www.youtube.com/channel/' + c.channel : '';
+  return channelUrl;
 }
 const YT = 'https://www.youtube.com/embed/';
 // YouTube-Link (watch, youtu.be, live, embed, Kanal) -> Einbett-Adresse; sonst der Link selbst.
@@ -147,10 +155,11 @@ export function embedUrl(url, origin = '') {
   return u;
 }
 // Auswahlliste der Streams: laufende Streams (vom Launcher), dann die zuletzt geprüften, dann die Kanal-Einbettungen.
-export function streamChoices(found = []) {
+// Zuletzt geprüfte Streams eines Kanals, den der Launcher bestätigt hat, fehlen, wenn sie nicht mehr laufen.
+export function streamChoices(found = [], checked = []) {
   const watch = id => 'https://www.youtube.com/watch?v=' + id;
   const out = found.map(s => ({ label: `${s.channel} · ${s.title}`, url: watch(s.id) }));
-  for (const s of KNOWN_STREAMS) if (!found.some(f => f.id === s.id)) out.push({ label: `${s.channel} · ${s.title} · ${s.checked}`, url: watch(s.id) });
+  for (const s of KNOWN_STREAMS) if (!found.some(f => f.id === s.id) && !checked.includes(s.channel.toLowerCase())) out.push({ label: `${s.channel} · ${s.title} · ${s.checked}`, url: watch(s.id) });
   for (const c of CHANNELS) { const id = c.channel || found.find(s => s.channelName === c.id)?.channelId; if (id) out.push({ label: `${c.name} · current live stream of the channel`, url: 'https://www.youtube.com/channel/' + id }); }
   return out;
 }
@@ -341,9 +350,9 @@ export function setupCameras({ THREE, S, MODEL, t = s => s, onOpen, sunNote }) {
       + (o.estimate ? ' · ' + t('Field of view not published: estimate.') : '') + (c.note ? ' · ' + t(c.note) : '');
   }
   /* --- Livestream --- */
-  let choices = streamChoices(), tried = new Set(), found = [];
+  let choices = streamChoices(), tried = new Set(), found = [], checked = [];
   // Stream der Kamera id: eigene Wahl für diese Zuordnung, sonst der passende laufende/bekannte Stream.
-  const streamOf = id => { const f = camOf(id)?.feed; return (f && st.feedPick[f]) || feedUrl(f, found) || choices[0]?.url || ''; };
+  const streamOf = id => { const f = camOf(id)?.feed; return (f && st.feedPick[f]) || feedUrl(f, found, checked) || choices[0]?.url || ''; };
   function fillStreams() {
     $('#camStreamSel').innerHTML = choices.map(s => `<option value="${s.url}">${s.label.replace(/[<&"]/g, '')}</option>`).join('') + `<option value="">${t('own link…')}</option>`;
     $('#camStreamSel').value = choices.some(s => s.url === st.stream) ? st.stream : '';
@@ -365,14 +374,19 @@ export function setupCameras({ THREE, S, MODEL, t = s => s, onOpen, sunNote }) {
     let d; try { d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch (x) { return; }
     if (d?.event !== 'onError') return;
     tried.add(st.stream);
-    const next = choices.find(s => !tried.has(s.url));
+    // Eine gespeicherte Wahl, die nicht mehr spielt (beendeter Stream), nicht beim nächsten Öffnen wieder laden.
+    for (const [f, u] of Object.entries(st.feedPick)) if (u === st.stream) delete st.feedPick[f];
+    // Zuerst ein Stream für dieselbe Kamera (laufend, sonst Kanal-Einbettung), dann der Rest der Liste.
+    const feed = cur && camOf(cur)?.feed, chan = feed && CHANNELS.find(c => c.id === FEEDS[feed]?.channel);
+    const mine = [feed && feedUrl(feed, found, checked), chan && 'https://www.youtube.com/channel/' + chan.channel].filter(u => u && !tried.has(u));
+    const next = mine.length ? { url: mine[0] } : choices.find(s => !tried.has(s.url));
     warn(t('This video cannot be played here (private, removed or embedding disabled).') + ' ' + (next ? t('Trying the next stream.') : t('Paste a current link or open YouTube.')));
     if (next) setStream(next.url, true);
   });
   async function refreshStreams() {
     if (!/^https?:/.test(location.protocol)) return;
     try { const r = await fetch('/__streams', { cache: 'no-store' }); if (!r.ok) return; const j = await r.json();
-      found = j.streams || []; choices = streamChoices(found); fillStreams();
+      found = j.streams || []; checked = j.checked || []; choices = streamChoices(found, checked); fillStreams();
       // Gespeichertes Video, das der Launcher nicht (mehr) als laufend meldet: auf den ersten laufenden wechseln.
       const running = (j.streams || []).map(s => 'https://www.youtube.com/watch?v=' + s.id);
       // Gewählter bekannter Stream, der nicht mehr läuft: Wahl verwerfen (eigene Links bleiben).

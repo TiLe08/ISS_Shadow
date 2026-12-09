@@ -2,6 +2,20 @@
 
 Neueste Version oben. Datumsangaben beziehen sich auf 2026.
 
+# v1.29.4: Livestreams robuster ermitteln (09.12.)
+
+- **„Video nicht verfügbar“ bei einem Teil der Kameras:** NASA und Sen beenden ihre Dauerstreams von Zeit zu
+  Zeit und starten sie unter neuer Kennung. Fand `streams.py` den neuen Stream nicht, spielte das
+  Kamerafenster die fest eingetragene, inzwischen beendete Kennung (`KNOWN_STREAMS`).
+- `streams.py` liest je Kanal jetzt mehrere Seiten und vereinigt die Treffer: Stream-Seite, Live-Seite des
+  Kanals (`/channel/<id>/live`, canonical-Link + `isLiveNow`) und für NASA die Playlist „Space Station Views“
+  von nasa.gov/live. Ein Kanal ohne laufenden Stream gilt als Fehler und behält seine letzte gute Liste;
+  vorher konnte ein leeres Ergebnis die Liste still leeren. Neu in `/__streams`: `checked` (bestätigte Kanäle).
+- Kamerafenster: Für bestätigte Kanäle werden zuletzt geprüfte Kennungen, die nicht mehr laufen, weder
+  abgespielt noch angeboten; fehlt der passende Stream, kommt ein anderer laufender Stationsstream des Kanals
+  oder die Kanal-Einbettung. Meldet der Spieler einen Fehler, wird zuerst der Stream derselben Kamera bzw. die
+  Kanal-Einbettung versucht, und eine gespeicherte Wahl, die nicht mehr spielt, wird verworfen.
+
 # v1.29.3: MBS-Kamera befestigt, Tooltip-Hinweis umgebrochen (26.11.)
 
 - **MBS-Kamera schwebte frei** 1,4 m vor der MBS. NASA DOUG (Stage 75-7) setzt sie an die Strebe
