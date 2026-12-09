@@ -73,6 +73,15 @@ const run = [{ channel: 'NASA', channelName: 'nasa', id: 'aaaaaaaaaaa', title: '
   { channel: 'Sen', channelName: 'sen', id: 'ccccccccccc', title: 'Earth in 4K' }];
 assert.deepEqual(['nasaLive', 'nasaHd', 'sen'].map(f => feedUrl(f, run)), [W('bbbbbbbbbbb'), W('aaaaaaaaaaa'), W('ccccccccccc')]);
 assert.match(embedUrl(W('abcdefghijk')), /controls=0&rel=0/);
+// v1.29.4: Hat der Launcher einen Kanal bestätigt, gelten dessen zuletzt geprüfte Kennungen, die nicht mehr
+// laufen, als beendet: nicht abspielen, sondern einen anderen laufenden Stream des Kanals oder die Kanal-Einbettung.
+const onlyHd = [{ channel: 'NASA', channelName: 'nasa', id: 'aaaaaaaaaaa', title: 'Live High-Definition Views from the International Space Station' }];
+assert.equal(feedUrl('nasaLive', onlyHd, ['nasa']), W('aaaaaaaaaaa'));
+assert.equal(feedUrl('nasaLive', [], ['nasa']), C(CHANNELS[0].channel));
+assert.equal(feedUrl('nasaLive', onlyHd), W('M3HKLzjvKPc'), 'ohne Bestätigung bleibt der zuletzt geprüfte');
+assert.equal(feedUrl('sen', onlyHd, ['nasa']), W('fO9e9jnhYK8'));
+const chk = streamChoices(onlyHd, ['nasa']).map(s => s.url);
+assert.ok(!chk.includes(W('M3HKLzjvKPc')) && !chk.includes(W('ROboUHfPUrU')) && chk.includes(W('fO9e9jnhYK8')), 'beendete NASA-Kennungen fehlen');
 // Bildformat einpassen: 4:3 in einem 16:9-Rahmen bekommt seitliche Balken.
 assert.deepEqual(fitRect(4 / 3, 1600, 900), [200, 0, 1200, 900]);
 assert.deepEqual(fitRect(16 / 9, 800, 900), [0, 225, 800, 450]);

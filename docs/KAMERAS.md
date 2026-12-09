@@ -93,10 +93,14 @@ Kamerafenster entsteht deshalb in dieser Reihenfolge:
 1. **Mit Launcher** ermittelt `streams.py` alle 30 Minuten die gerade laufenden Streams und liefert
    sie als `/__streams`. Für Sen fragt es zuerst die Inhalts-Schnittstelle von sen.com ab
    (`api.sen.com/content/public/live`, Feld `youtubeId`; damit füllt sen.com/live seinen eigenen
-   Spieler), sonst die YouTube-Stream-Seite. Für NASA liest es die YouTube-Stream-Seite des Kanals.
-   Die Streams zur Station stehen vorn. Ein gespeicherter Stream, der nicht mehr läuft, wird ersetzt.
+   Spieler), sonst die YouTube-Stream-Seite. Für jeden Kanal kommen seit v1.29.4 die Live-Seite
+   (`/channel/<id>/live`) und für NASA die Playlist „Space Station Views“ hinzu; die Treffer werden
+   vereinigt. Die Streams zur Station stehen vorn. Ein gespeicherter Stream, der nicht mehr läuft, wird
+   ersetzt. Kanäle mit Treffer meldet `/__streams` unter `checked`.
 2. **Zuletzt geprüfte Streams** (`KNOWN_STREAMS` in `cameras.mjs`, mit Prüfdatum). Sie können
-   inzwischen beendet sein; dann greift die Fehlererkennung unten.
+   inzwischen beendet sein. Für einen vom Launcher bestätigten Kanal werden sie nur genutzt, solange sie
+   laufen; sonst kommt ein anderer laufender Stationsstream des Kanals oder Weg 3. Ohne Launcher greift
+   die Fehlererkennung unten.
 3. **Kanal-Einbettung** von NASA und Sen: zeigt einen laufenden Livestream des Kanals.
 4. **Eigener Link:** Jeder YouTube-Link (watch, youtu.be, live, Kanal) lässt sich einfügen.
 
@@ -115,7 +119,8 @@ Sen-Kanal „Space Live“ auf ITVX ist nur in Großbritannien verfügbar und ni
 direkte Videoadressen (Ustream, Akamai-HLS von NASA TV) sind abgeschaltet.
 
 Meldet der eingebettete Spieler einen Fehler (privat, entfernt, Einbetten gesperrt), zeigt das Fenster
-einen Hinweis und versucht den nächsten Eintrag der Liste. Der Knopf **YouTube ↗** öffnet den Stream
+einen Hinweis und versucht zuerst den Stream derselben Kamera bzw. die Kanal-Einbettung, dann den
+nächsten Eintrag der Liste. Eine gespeicherte Wahl, die so ausfällt, wird verworfen. Der Knopf **YouTube ↗** öffnet den Stream
 in einem neuen Tab. YouTube spielt nur in Seiten, die über `http://localhost:8137` geladen sind, nicht
 in als Datei geöffneten Seiten.
 

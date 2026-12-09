@@ -6,7 +6,8 @@ Dienst liest die öffentlichen Stream-Seiten der Kanäle (ohne API-Schlüssel), 
 laufenden Streams und liefert sie dem Dashboard als /__streams:
 
     {"fetched": <ms>, "streams": [{"channel": "NASA", "channelName": "nasa", "channelId": "UC...",
-                                   "id": "<11 Zeichen>", "title": "..."}], "errors": {...}}
+                                   "id": "<11 Zeichen>", "title": "..."}], "errors": {...},
+     "checked": ["nasa", ...]}
 
 Quellen (v1.16, geprüft am 11.11.2026 im Browser):
   - Sen: zuerst die öffentliche Inhalts-Schnittstelle von sen.com (api.sen.com/content/public/live, JSON,
@@ -14,6 +15,16 @@ Quellen (v1.16, geprüft am 11.11.2026 im Browser):
     YouTube-Stream-Seite des Kanals.
   - NASA: die YouTube-Stream-Seite des Kanals. NASA selbst verweist für die Stationsbilder nur auf YouTube
     (nasa.gov/live, „Space Station Views“); NASA+ hat keinen Dauerstream der Station.
+
+v1.29.4 (09.12.2026): Stream-Kennungen wechseln, und ein einzelner Weg kann still nichts mehr liefern. Je Kanal
+werden deshalb mehrere öffentliche Seiten gelesen und vereinigt:
+  - die Stream-Seite des Kanals (@kanal/streams),
+  - die Live-Seite des Kanals (/channel/<id>/live): YouTube zeigt dort den gerade laufenden Hauptstream,
+    seine Kennung steht im canonical-Link,
+  - für NASA die Playlist „Space Station Views“, auf die nasa.gov/live verweist (laufende Einträge).
+Ein Kanal, für den kein Weg einen laufenden Stream liefert, gilt als Fehler; seine zuletzt gefundenen Streams
+bleiben dann stehen. Kanäle mit Treffer stehen in "checked": das Kamerafenster verwirft für sie zuletzt
+geprüfte Kennungen, die nicht mehr laufen, statt sie abzuspielen („Video nicht verfügbar“).
 
 Die Seiten sind kein stabiles Format. Schlägt das Auslesen fehl, bleibt die Liste leer und das
 Kamerafenster nutzt die zuletzt geprüften Streams, die Kanal-Einbettung oder einen eigenen Link.
@@ -26,6 +37,7 @@ CHANNELS = {   # Kurzname: (Anzeigename, Stream-Seite)
     "sen": ("Sen", "https://www.youtube.com/@sen/streams"),
 }
 CHANNEL_IDS = {"nasa": "UCLA_DiR1FfKNvjuUpBHmylQ", "sen": "UCkvW_7kp9LJrztmgA4q4bJQ"}
+PLAYLISTS = {"nasa": "https://www.youtube.com/playlist?list=PL2aBZuCeDwlQMf6xMgQAUAY_nbHAgW5jz"}
 SEN_API = "https://api.sen.com/content/public/live"
 RELEVANT = re.compile(r"space station|\biss\b|earth|spacetv|4k", re.I)
 REFRESH = 1800          # s
@@ -78,7 +90,7 @@ def live_streams(html):
     cid = re.search(r'"(?:externalId|browseId|channelId)":\s*"(UC[\w-]{22})"', html)
     out, seen = [], set()
     for d in _walk(data):
-        r = d.get("videoRenderer") or d.get("gridVideoRenderer")
+        r = d.get("videoRenderer") or d.get("gridVideoRenderer") or d.get("playlistVideoRenderer")
         if isinstance(r, dict) and r.get("videoId"):
             blob = json.dumps(r)
             live = '"style": "LIVE"' in blob or "BADGE_STYLE_TYPE_LIVE_NOW" in blob
@@ -94,6 +106,22 @@ def live_streams(html):
         if live and "upcomingEventData" not in blob and vid not in seen and re.fullmatch(r"[\w-]{11}", vid):
             seen.add(vid); out.append((vid, title))
     return out, (cid.group(1) if cid else "")
+
+
+def channel_live(html):
+    """Laufender Hauptstream von der Live-Seite eines Kanals (/channel/<id>/live): [(id, titel)].
+
+    Läuft ein Stream, liefert YouTube dort die Wiedergabeseite; ihr canonical-Link nennt die Kennung und die
+    Seite trägt "isLiveNow":true. Läuft keiner, kommt die Kanalseite ohne Wiedergabe-Link.
+    """
+    m = re.search(r'<link rel="canonical" href="https://www\.youtube\.com/watch\?v=([\w-]{11})"', html)
+    if not m:
+        raise ValueError("live page: no running stream")
+    if not re.search(r'"isLiveNow"\s*:\s*true', html):
+        raise ValueError("live page: video is not live")
+    t = re.search(r'<meta name="title" content="([^"]*)"', html) or re.search(r'<title>([^<]*?)(?: - YouTube)?</title>', html)
+    title = (t.group(1) if t else "").replace("&amp;", "&").replace("&#39;", "'").replace("&quot;", '"')
+    return [(m.group(1), title)]
 
 
 def sen_live(text):
@@ -123,38 +151,73 @@ class StreamService:
 
     def __init__(self, get=_get):
         self.get = get; self.lock = threading.Lock()
-        self.streams = []; self.errors = {}; self.fetched = 0
+        self.streams = []; self.errors = {}; self.checked = []; self.fetched = 0
 
     def start(self):
         threading.Thread(target=self.run, daemon=True, name="streams").start()
 
     def snapshot(self):
         with self.lock:
-            return {"fetched": int(self.fetched * 1000), "streams": list(self.streams), "errors": dict(self.errors)}
+            return {"fetched": int(self.fetched * 1000), "streams": list(self.streams), "errors": dict(self.errors),
+                    "checked": list(self.checked)}
+
+    def channel_streams(self, key):
+        """Alle Wege für einen Kanal lesen, Treffer vereinigen: ([(id, titel)], kanal-id, [fehler])."""
+        name, url = CHANNELS[key]
+        cid, found, errs = CHANNEL_IDS.get(key, ""), [], []
+
+        def add(items):
+            for vid, title in items:
+                if vid not in [v for v, _ in found]:
+                    found.append((vid, title))
+        if key == "sen":
+            try:
+                add(sen_live(self.get(SEN_API)))
+            except Exception as e:  # noqa: BLE001 - dann die YouTube-Seiten
+                errs.append(f"api: {e}")
+        if not found:
+            try:
+                items, c = live_streams(self.get(url)); add(items); cid = cid or c
+                if not items:
+                    errs.append("streams page: nothing live")
+            except Exception as e:  # noqa: BLE001
+                errs.append(f"streams page: {e}")
+        if key in PLAYLISTS:
+            try:
+                items, _ = live_streams(self.get(PLAYLISTS[key])); add(items)
+            except Exception as e:  # noqa: BLE001
+                errs.append(f"playlist: {e}")
+        if cid:
+            try:
+                add(channel_live(self.get(f"https://www.youtube.com/channel/{cid}/live")))
+            except Exception as e:  # noqa: BLE001
+                errs.append(f"live page: {e}")
+        return found, cid, errs
 
     def refresh(self):
-        """Alle Kanäle einmal lesen. Gibt True zurück, wenn kein Kanal einen Fehler meldete."""
-        streams, errors = [], {}
-        for key, (name, url) in CHANNELS.items():
+        """Alle Kanäle einmal lesen. Gibt True zurück, wenn jeder Kanal mindestens einen laufenden Stream lieferte."""
+        with self.lock:
+            prev = list(self.streams)
+        streams, errors, checked = [], {}, []
+        for key, (name, _url) in CHANNELS.items():
             try:
-                found = None
-                if key == "sen":
-                    try:
-                        found, cid = sen_live(self.get(SEN_API)), CHANNEL_IDS["sen"]
-                    except Exception as e:  # noqa: BLE001 - dann die YouTube-Seite
-                        log.info("sen api: %s", e)
-                if found is None:
-                    found, cid = live_streams(self.get(url))
-                cid = cid or CHANNEL_IDS.get(key, "")
+                found, cid, errs = self.channel_streams(key)
+            except Exception as e:      # noqa: BLE001 - jede Ursache (Netz, Format) soll nur protokolliert werden
+                found, cid, errs = [], CHANNEL_IDS.get(key, ""), [str(e)]
+            if found:
                 # Streams zur Station zuerst; fremde Übertragungen des Kanals (Starts, Pressekonferenzen) danach.
                 found.sort(key=lambda s: 0 if RELEVANT.search(s[1]) else 1)
                 streams += [{"channel": name, "channelName": key, "channelId": cid, "id": vid, "title": title} for vid, title in found]
-            except Exception as e:      # noqa: BLE001 - jede Ursache (Netz, Format) soll nur protokolliert werden
-                errors[key] = str(e)[:200]
+                checked.append(key)
+                if errs:
+                    log.info("%s: %s", key, "; ".join(errs))
+            else:
+                errors[key] = "; ".join(errs)[:300] or "no live stream found"
+                # Letzte gute Liste dieses Kanals behalten.
+                streams += [s for s in prev if s.get("channelName") == key]
         with self.lock:
-            if streams or not self.streams:
-                self.streams = streams
-            self.errors = errors; self.fetched = time.time()
+            self.streams = streams
+            self.errors = errors; self.checked = checked; self.fetched = time.time()
         log.info("live streams: %d found%s", len(streams), f", errors: {errors}" if errors else "")
         return not errors
 

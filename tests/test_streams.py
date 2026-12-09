@@ -88,6 +88,37 @@ class StreamsTest(unittest.TestCase):
         sv.refresh()
         self.assertEqual(len(sv.snapshot()["streams"]), 2)
 
+    def test_channel_live_page(self):
+        html = ('<html><head><title>Live Video from the ISS - YouTube</title><meta name="title" content="Live Video from the ISS &amp; more">'
+                '<link rel="canonical" href="https://www.youtube.com/watch?v=zzzzzzzzzzz"></head><script>{"isLiveNow":true}</script></html>')
+        self.assertEqual(streams.channel_live(html), [("zzzzzzzzzzz", "Live Video from the ISS & more")])
+        with self.assertRaises(ValueError):   # beendeter Stream: Wiedergabeseite, aber nicht live
+            streams.channel_live(html.replace('"isLiveNow":true', '"isLiveNow":false'))
+        with self.assertRaises(ValueError):   # kein Stream: Kanalseite
+            streams.channel_live('<link rel="canonical" href="https://www.youtube.com/channel/UCLA_DiR1FfKNvjuUpBHmylQ">')
+
+    def test_sources_are_merged_and_checked(self):
+        """Stream-Seite liefert still nichts mehr: Playlist und Live-Seite finden die neuen Kennungen (09.12.2026)."""
+        pl = {"playlistVideoRenderer": {"videoId": "hhhhhhhhhhh", "title": {"runs": [{"text": "Live High-Definition Views from the ISS"}]},
+                                        "thumbnailOverlays": [{"thumbnailOverlayTimeStatusRenderer": {"style": "LIVE"}}]}}
+        ended = {"playlistVideoRenderer": {"videoId": "ooooooooooo", "title": {"runs": [{"text": "Live Video from the ISS (ended)"}]},
+                                           "thumbnailOverlays": [{"thumbnailOverlayTimeStatusRenderer": {"style": "DEFAULT"}}]}}
+        live = ('<link rel="canonical" href="https://www.youtube.com/watch?v=lllllllllll">'
+                '<meta name="title" content="Live Video from the International Space Station">"isLiveNow":true')
+
+        def get(url):
+            if "@NASA" in url:
+                return page([video("aaaaaaaaaaa", "Old spacewalk")])
+            if url == streams.PLAYLISTS["nasa"]:
+                return page([pl, ended])
+            if url.endswith("UCLA_DiR1FfKNvjuUpBHmylQ/live"):
+                return live
+            raise OSError("offline")
+        sv = streams.StreamService(get=get); sv.refresh(); snap = sv.snapshot()
+        self.assertEqual(sorted(s["id"] for s in snap["streams"]), ["hhhhhhhhhhh", "lllllllllll"])
+        self.assertEqual(snap["checked"], ["nasa"])
+        self.assertIn("sen", snap["errors"]); self.assertNotIn("nasa", snap["errors"])
+
 
 if __name__ == "__main__":
     unittest.main()
