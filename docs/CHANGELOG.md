@@ -2,6 +2,16 @@
 
 Neueste Version oben. Datumsangaben beziehen sich auf 2026.
 
+# v1.29.6: Neue Streamkennungen selbsttätig übernehmen (09.12.)
+
+- **Spielerfehler löst sofortige Suche aus:** Meldet der eingebettete Spieler „nicht verfügbar“, springt das
+  Kamerafenster auf die Kanal-Einbettung und bittet den Launcher (`/__streams?refresh=1`, höchstens einmal pro
+  Minute) sofort neu zu suchen statt erst nach bis zu 30 Minuten. Rund 20 s später wechselt es auf den neu
+  gefundenen Stream der Kamera.
+- **Gefundene Kennungen bleiben gespeichert:** `streams.py` schreibt die zuletzt bestätigten Streams nach
+  `cache/streams.json` und lädt sie beim Start. Ist YouTube beim Start nicht erreichbar, gelten diese statt der
+  fest eingetragenen `KNOWN_STREAMS`. Die festen Kennungen sind nur noch die letzte Rückfallebene.
+
 # v1.29.5: Neue NASA-Streamkennungen (09.12.)
 
 - NASA hat beide Stationsstreams neu gestartet: „Live Video“ jetzt `zY-ep8L9KGQ` (vorher `M3HKLzjvKPc`),

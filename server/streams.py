@@ -29,7 +29,7 @@ geprüfte Kennungen, die nicht mehr laufen, statt sie abzuspielen („Video nich
 Die Seiten sind kein stabiles Format. Schlägt das Auslesen fehl, bleibt die Liste leer und das
 Kamerafenster nutzt die zuletzt geprüften Streams, die Kanal-Einbettung oder einen eigenen Link.
 """
-import json, logging, re, threading, time, urllib.request
+import json, logging, os, re, threading, time, urllib.request
 
 log = logging.getLogger("streams")
 CHANNELS = {   # Kurzname: (Anzeigename, Stream-Seite)
@@ -42,6 +42,7 @@ SEN_API = "https://api.sen.com/content/public/live"
 RELEVANT = re.compile(r"space station|\biss\b|earth|spacetv|4k", re.I)
 REFRESH = 1800          # s
 RETRY = 300             # s nach einem Fehler
+MIN_GAP = 60            # s: frühestens so oft auf Anforderung neu lesen (Spielerfehler im Kamerafenster)
 
 
 def _get(url, timeout=20):
@@ -150,16 +151,32 @@ def sen_live(text):
 class StreamService:
     """Hält die Liste der laufenden Streams aktuell (Hintergrund-Thread) und liefert sie als snapshot()."""
 
-    def __init__(self, get=_get):
-        self.get = get; self.lock = threading.Lock()
-        self.streams = []; self.errors = {}; self.checked = []; self.fetched = 0
+    def __init__(self, get=_get, cache_dir=None):
+        self.get = get; self.lock = threading.Lock(); self.wake = threading.Event()
+        self.streams = []; self.errors = {}; self.checked = []; self.fetched = 0; self.saved = 0
+        # Zuletzt gefundene Kennungen überdauern einen Neustart (v1.29.6): ist YouTube beim Start nicht
+        # erreichbar, nutzt das Kamerafenster sie statt der fest eingetragenen KNOWN_STREAMS.
+        self.cache = os.path.join(cache_dir, "streams.json") if cache_dir else None
+        if self.cache and os.path.exists(self.cache):
+            try:
+                with open(self.cache, encoding="utf-8") as f:
+                    d = json.load(f)
+                self.streams = [s for s in d.get("streams", []) if isinstance(s, dict) and re.fullmatch(r"[\w-]{11}", str(s.get("id", "")))]
+                self.saved = float(d.get("saved", 0))
+            except Exception as e:  # noqa: BLE001
+                log.info("stream cache unreadable: %s", e)
+
+    def request_refresh(self):
+        """Sofort neu lesen (das Kamerafenster meldet einen Spielerfehler), höchstens alle MIN_GAP Sekunden."""
+        if time.time() - self.fetched >= MIN_GAP:
+            self.wake.set()
 
     def start(self):
         threading.Thread(target=self.run, daemon=True, name="streams").start()
 
     def snapshot(self):
         with self.lock:
-            return {"fetched": int(self.fetched * 1000), "streams": list(self.streams), "errors": dict(self.errors),
+            return {"fetched": int(self.fetched * 1000), "saved": int(self.saved * 1000), "streams": list(self.streams), "errors": dict(self.errors),
                     "checked": list(self.checked)}
 
     def channel_streams(self, key):
@@ -219,6 +236,15 @@ class StreamService:
         with self.lock:
             self.streams = streams
             self.errors = errors; self.checked = checked; self.fetched = time.time()
+        if checked and self.cache:
+            try:
+                os.makedirs(os.path.dirname(self.cache), exist_ok=True)
+                tmp = self.cache + ".tmp"
+                with open(tmp, "w", encoding="utf-8") as f:
+                    json.dump({"saved": time.time(), "streams": streams}, f)
+                os.replace(tmp, self.cache); self.saved = time.time()
+            except OSError as e:
+                log.info("stream cache not written: %s", e)
         log.info("live streams: %d found%s", len(streams), f", errors: {errors}" if errors else "")
         return not errors
 
@@ -229,4 +255,4 @@ class StreamService:
                 ok = self.refresh()
             except Exception:           # noqa: BLE001
                 log.exception("stream refresh failed")
-            time.sleep(REFRESH if ok else RETRY)
+            self.wake.wait(REFRESH if ok else RETRY); self.wake.clear()

@@ -23,7 +23,7 @@ ROOT = os.path.dirname(HERE)                                # Projektordner (Sta
 WEB = os.path.join(ROOT, "web")                             # Oberfläche, wird unter / ausgeliefert
 DOCS = os.path.join(ROOT, "docs")                           # Dokumentation, wird unter /docs/ ausgeliefert
 HTTP_PORT, MQTT_PORT, WS_PORT = 8137, 1883, 9001
-VERSION = "1.29.5"             # muss mit PAGE_VERSION in web/iss_twin.html übereinstimmen
+VERSION = "1.29.6"             # muss mit PAGE_VERSION in web/iss_twin.html übereinstimmen
 IDLE_TIMEOUT = 240          # s ohne Dashboard-Heartbeat bis zum Beenden
 URL = f"http://localhost:{HTTP_PORT}/iss_twin.html#mqtt"
 
@@ -146,6 +146,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self._reply(tl.snapshot() if tl else {"fetched": None, "groups": {}, "error": "TLE service starting"})
         if self.path.split("?", 1)[0] == "/__streams":
             sv = STATE.get("streams")
+            if sv and "refresh=1" in self.path:
+                sv.request_refresh()     # Spielerfehler im Kamerafenster: Streams gleich neu suchen
             return self._reply(sv.snapshot() if sv else {"fetched": 0, "streams": [], "errors": {"service": "starting"}})
         if self.path.startswith("/__alive"):
             STATE["ping"] = time.time(); return self._reply({"launcher": "iss-shadow", "mqtt": f"ws://localhost:{WS_PORT}", "version": VERSION, "folder": ROOT})
@@ -248,7 +250,7 @@ def main():
     STATE["tle"].start()
     import streams
     streams.log = logging.getLogger("streams")
-    STATE["streams"] = streams.StreamService()
+    STATE["streams"] = streams.StreamService(cache_dir=os.path.join(ROOT, "cache"))
     STATE["streams"].start()
     try:
         br.start()

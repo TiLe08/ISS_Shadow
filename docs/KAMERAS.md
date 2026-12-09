@@ -97,6 +97,9 @@ Kamerafenster entsteht deshalb in dieser Reihenfolge:
    (`/channel/<id>/live`) und für NASA die Playlist „Space Station Views“ hinzu; die Treffer werden
    vereinigt. Die Streams zur Station stehen vorn. Ein gespeicherter Stream, der nicht mehr läuft, wird
    ersetzt. Kanäle mit Treffer meldet `/__streams` unter `checked`.
+   Seit v1.29.6 speichert der Launcher die bestätigten Streams in `cache/streams.json` (überdauert einen
+   Neustart ohne Netz), und ein Spielerfehler im Kamerafenster löst eine sofortige Neusuche aus
+   (`/__streams?refresh=1`, höchstens einmal pro Minute); danach wechselt das Fenster selbst zum neuen Stream.
 2. **Zuletzt geprüfte Streams** (`KNOWN_STREAMS` in `cameras.mjs`, mit Prüfdatum). Sie können
    inzwischen beendet sein. Für einen vom Launcher bestätigten Kanal werden sie nur genutzt, solange sie
    laufen; sonst kommt ein anderer laufender Stationsstream des Kanals oder Weg 3. Ohne Launcher greift
