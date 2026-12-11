@@ -10,6 +10,9 @@
   'use strict';
   // Höchstalter eines Messwerts, damit er als aktuell gilt (Millisekunden).
   const FRESH_MS = 30000;
+  // Höchstalter eines NASA-Bahnprodukts (OEM) seit seiner Erstellung, wie MAX_AGE in server/ephemeris.py:
+  // NASA lässt manchmal mehr als zwei Tage zwischen zwei Produkten; maßgeblich ist der Gültigkeitsbereich.
+  const OEM_MAX_AGE_MS = 7 * 86400000;
   // ISSLive-Zeitstempel (Stunden seit Jahresbeginn, nach der Zeitbasis-Korrektur) in
   // Unix-Millisekunden umrechnen; rx = Empfangszeit bestimmt das Jahr.
   function measuredAt(hours, rx) {
@@ -59,13 +62,13 @@
         && oem.units === 'km,km/s' && Array.isArray(oem.state) && oem.state.length === 6
         && oem.state.every(Number.isFinite) && now >= oem.valid_from * 1000 && now <= oem.valid_to * 1000
         && now - oem.epoch * 1000 <= 20000 && now - oem.epoch * 1000 >= -5000
-        && now - oem.created * 1000 <= 48 * 3600000 && now - oem.created * 1000 >= -300000) {
+        && now - oem.created * 1000 <= OEM_MAX_AGE_MS && now - oem.created * 1000 >= -300000) {
       return {state: oem.state.slice(), epoch: oem.epoch * 1000, source: 'NASA_OEM', key: String(oem.epoch)};
     }
     return null;
   }
   // Öffentliche Schnittstelle (Browser: window.OrbitData, Node: module.exports).
-  const api = {age, measuredAt, choose, toKm, FRESH_MS};
+  const api = {age, measuredAt, choose, toKm, FRESH_MS, OEM_MAX_AGE_MS};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.OrbitData = api;
 })(globalThis);
