@@ -13,7 +13,9 @@ assert.equal(O.choose(tm,oem,'mqtt','LOS',now).source,'NASA_OEM');
 assert.equal(O.choose(new Map(),oem,'sim','AOS',now),null);
 assert.equal(O.choose(new Map(),{...oem,valid_to:now/1000-1},'mqtt','LOS',now),null);
 assert.equal(O.choose(new Map(),{...oem,epoch:now/1000-21},'mqtt','LOS',now),null);
-assert.equal(O.choose(new Map(),{...oem,created:now/1000-49*3600},'mqtt','LOS',now),null);
+assert.equal(O.choose(new Map(),{...oem,created:now/1000-8*86400},'mqtt','LOS',now),null);
+// Wie der Bahndienst (v1.29.7): ein drei Tage altes, noch gültiges Produkt wird verwendet.
+assert.equal(O.choose(new Map(),{...oem,created:now/1000-3*86400},'mqtt','LOS',now).source,'NASA_OEM');
 assert.equal(O.choose(new Map(),{...oem,state:[NaN,0,0,0,0,0]},'mqtt','LOS',now),null);
 for(const t of tm.values()) t.ts-=1; // jetzt gelieferte, aber alte (retained) Werte müssen veraltet bleiben
 assert.equal(O.choose(tm,oem,'mqtt','AOS',now).source,'NASA_OEM');

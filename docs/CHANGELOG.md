@@ -2,6 +2,15 @@
 
 Neueste Version oben. Datumsangaben beziehen sich auf 2026.
 
+# v1.29.7: NASA-Bahn auch in der Oberfläche bis 7 Tage (11.12.)
+
+- v1.27.2 hatte die Altersgrenze des NASA-Bahnprodukts (OEM) nur im Bahndienst (`server/ephemeris.py`) auf
+  7 Tage gesetzt. Die Oberfläche (`web/orbit-source.js`) verwarf ein Produkt weiterhin nach 48 h, zeigte also
+  trotz gültiger NASA-Bahn „ORBIT UNAVAILABLE“ bzw. eine fortgerechnete Bahn. Jetzt gilt dort dieselbe Grenze
+  (`OEM_MAX_AGE_MS`); maßgeblich bleibt der Gültigkeitsbereich im Produkt. `tests/test_orbit_source.js` prüft
+  ein drei Tage altes Produkt (verwendet) und ein acht Tage altes (verworfen).
+- Beim Abgleich der technischen Dokumentation mit dem Code gefunden.
+
 # v1.29.6: Neue Streamkennungen selbsttätig übernehmen (09.12.)
 
 - **Spielerfehler löst sofortige Suche aus:** Meldet der eingebettete Spieler „nicht verfügbar“, springt das
